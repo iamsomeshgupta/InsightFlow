@@ -1,0 +1,51 @@
+version: '3.8'
+
+services:
+  mongodb:
+    image: mongo:latest
+    container_name: researchmind-db
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongo-data:/data/db
+    networks:
+      - researchmind-network
+
+  express-server:
+    build: ./server
+    container_name: researchmind-backend
+    ports:
+      - "5000:5000"
+    environment:
+      - PORT=5000
+      - MONGO_URI=mongodb://mongodb:27017/researchmind
+      - JWT_SECRET=researchmind-production-secret-key-salt-9982
+      - AI_SERVICE_URL=http://ai-service:8000
+    depends_on:
+      - mongodb
+    volumes:
+      - ./server/uploads:/app/uploads
+    networks:
+      - researchmind-network
+
+  ai-service:
+    build: ./ai-service
+    container_name: researchmind-ai
+    ports:
+      - "8000:8000"
+    environment:
+      - HOST=0.0.0.0
+      - GEMINI_API_KEY=${GEMINI_API_KEY}
+      - OPENAI_API_KEY=${OPENAI_API_KEY}
+    volumes:
+      - ./ai-service/chroma_db:/app/chroma_db
+      - ./server/uploads:/app/uploads # Shared uploads mount so AI can read local PDF files directly
+    networks:
+      - researchmind-network
+
+volumes:
+  mongo-data:
+
+networks:
+  researchmind-network:
+    driver: bridge
